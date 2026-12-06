@@ -40,13 +40,35 @@ On Windows, use the same commands and flags with the `.\modrinth.cmd` launcher.
 ./modrinth get-project sodium
 ./modrinth get-project-versions sodium --loaders '["fabric"]' --game-versions '["1.21.1"]'
 ./modrinth --ask-token modify-project my-project --json @project-update.json
-./modrinth --ask-token create-version --json @version.json --file mod=build/mod.jar
+./modrinth --ask-token create-version --json @version.json --file mod=build/mod.jar --verify
+./modrinth verify-version VERSION_ID build/mod.jar
+./modrinth verify-version 1.0.0 build/mod.jar --project my-project
 ./modrinth --ask-token add-files-to-version VERSION_ID --file extra=build/extra.jar
 ./modrinth --ask-token change-project-icon my-project --ext png --data icon.png
 ./modrinth request GET /v3/project/sodium --output sodium.json
 ```
 
-In the `create-version` example, include `mod` in the `file_parts` array in `version.json`, along with the other required version fields. With `create-project`, attach an icon using `--file icon=icon.png`.
+### Version uploads and verification
+
+For `create-version`, use the project ID (not the slug) in `version.json`. The CLI fills in `file_parts` from the names supplied with `--file`. If you provide `file_parts` yourself, it must contain exactly those names. An optional `primary_file` names a multipart field such as `mod`, not a filename. Only draft versions may omit files.
+
+```json
+{
+  "project_id": "PROJECT_ID",
+  "name": "Version 1.0.0",
+  "version_number": "1.0.0",
+  "version_type": "release",
+  "game_versions": ["1.21.1"],
+  "loaders": ["fabric"],
+  "dependencies": [],
+  "featured": false,
+  "primary_file": "mod"
+}
+```
+
+With `--verify`, the CLI reads back the created version and compares the filenames, sizes, and hashes of the files you uploaded. The creation JSON still goes to stdout (or `--output`); the verification message goes to stderr. If creation succeeds but verification fails, the CLI exits nonzero and preserves the created version ID. Run the read-only `verify-version` command with that ID instead of uploading again. You can also use `verify-version` to check an existing release without uploading. Pass the same environment flags for a staging or private release.
+
+With `create-project`, attach an icon using `--file icon=icon.png`.
 
 - `--json` accepts inline JSON, `@FILE`, or `@-` to read from standard input.
 - Repeat `--file FIELD=FILE` to attach multiple files. For multipart requests, the CLI sends the JSON metadata as the `data` part.
@@ -55,6 +77,10 @@ In the `create-version` example, include `mod` in the `file_parts` array in `ver
 - The response body goes to standard output. Use `--output` to write the body to a file and `--include` to print the status and headers to standard error. On HTTP errors, the CLI prints an error and exits with a nonzero status.
 
 [Modrinth API documentation](https://docs.modrinth.com/api/) · [OpenAPI specification](https://docs.modrinth.com/openapi.yaml)
+
+## Tests
+
+Run `python3 -m unittest discover -s tests`. The tests use a local mock API and never publish a Modrinth version.
 
 ## License
 

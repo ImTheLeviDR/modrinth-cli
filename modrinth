@@ -3,6 +3,7 @@
 import argparse
 from contextlib import ExitStack
 from getpass import getpass
+import hashlib
 import json
 import mimetypes
 import os
@@ -69,6 +70,12 @@ def build_parser():
     raw.add_argument("method", type=str.upper, choices=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"])
     raw.add_argument("path", help="path starting with /, including the version prefix (e.g. /v3/project/sodium)")
     request_options(raw)
+    verify = commands.add_parser("verify-version", help="compare local files with the hashes on a Modrinth version")
+    verify.add_argument("version", metavar="VERSION", help="version ID, or version number when used with --project")
+    verify.add_argument("files", metavar="FILE", nargs="+", help="local files to check")
+    verify.add_argument("--project", help="project ID or slug when looking up a version by number")
+    verify.add_argument("-o", "--output", type=Path, help="write the verified version JSON to a file")
+    verify.add_argument("-i", "--include", action="store_true", help="print status and headers to stderr")
     for name, operation in OPERATIONS.items():
         description = operation["summary"]
         if operation["scopes"]:
@@ -85,6 +92,8 @@ def build_parser():
                 options["type"] = int
             sub.add_argument("--" + key.replace("_", "-"), **options)
         request_options(sub, operation["body"])
+        if operation["id"] == "createVersion":
+            sub.add_argument("--verify", action="store_true", help="read the version back and check uploaded file hashes")
     return parser
 
 
@@ -176,6 +185,88 @@ def multipart(stack, metadata, files):
     return chunks(), length, f"multipart/form-data; boundary={boundary}"
 
 
+def version_metadata(raw, files):
+    metadata = json.loads(raw)
+    if not isinstance(metadata, dict):
+        raise ValueError("version metadata must be a JSON object")
+    for key in ("project_id", "name", "version_number"):
+        if not isinstance(metadata.get(key), str) or not metadata[key].strip():
+            raise ValueError(f"version metadata requires a nonempty {key}")
+    fields = [field for field, _ in files]
+    if len(set(fields)) != len(fields):
+        raise ValueError("version upload file fields must be unique")
+    if len({Path(path).name for _, path in files}) != len(files):
+        raise ValueError("version upload filenames must be unique")
+    if not files and metadata.get("status") != "draft":
+        raise ValueError("attach at least one file with --file FIELD=FILE, or set status to draft")
+    parts = metadata.setdefault("file_parts", fields)
+    if (not isinstance(parts, list) or not all(isinstance(part, str) for part in parts)
+            or len(parts) != len(fields) or set(parts) != set(fields)):
+        raise ValueError("file_parts must list each --file field exactly once (or omit file_parts)")
+    primary = metadata.get("primary_file")
+    if primary is not None and primary not in fields:
+        raise ValueError("primary_file must name an attached --file field")
+    file_types = metadata.get("file_types")
+    if file_types is not None and (not isinstance(file_types, dict) or set(file_types) - set(fields)):
+        raise ValueError("file_types keys must name attached --file fields")
+    return metadata
+
+
+def verify_files(paths):
+    manifests = {}
+    for path in paths:
+        name = Path(path).name
+        if name in manifests:
+            raise ValueError(f"verification filename is not unique: {name}")
+        with ExitStack() as stack:
+            handle, size = open_upload(stack, path)
+            sha512 = hashlib.sha512()
+            sha1 = hashlib.sha1(usedforsecurity=False) if sys.version_info >= (3, 9) else hashlib.sha1()
+            for chunk in file_chunks(handle, size):
+                sha512.update(chunk)
+                sha1.update(chunk)
+        manifests[name] = (size, {"sha512": sha512.hexdigest(), "sha1": sha1.hexdigest()})
+    return manifests
+
+
+def verify_response(response, manifests):
+    if not isinstance(response, dict) or not isinstance(response.get("files"), list):
+        raise ValueError("the API did not return a version file list")
+    remote = {}
+    for entry in response["files"]:
+        if isinstance(entry, dict) and isinstance(entry.get("filename"), str):
+            remote.setdefault(entry["filename"], []).append(entry)
+    mismatches = []
+    for name, (size, local_hashes) in manifests.items():
+        matches = remote.get(name, [])
+        if len(matches) != 1:
+            mismatches.append(f"{name}: {'ambiguous filename' if matches else 'missing on Modrinth'}")
+            continue
+        entry = matches[0]
+        if entry.get("size") != size:
+            mismatches.append(f"{name}: size differs")
+            continue
+        hashes = entry.get("hashes")
+        if not isinstance(hashes, dict):
+            mismatches.append(f"{name}: no hashes returned")
+            continue
+        algorithm = "sha512" if "sha512" in hashes else "sha1"
+        received = hashes.get(algorithm)
+        if not isinstance(received, str) or received.lower() != local_hashes[algorithm]:
+            mismatches.append(f"{name}: {algorithm} hash differs or is missing")
+    if mismatches:
+        raise ValueError("verification failed: " + "; ".join(mismatches))
+
+
+def version_path(version, project=None):
+    if version in ("", ".", "..") or project in ("", ".", ".."):
+        raise ValueError("version and project must identify a resource")
+    version = urllib.parse.quote(version, safe="")
+    if project is None:
+        return "/v2/version/" + version
+    return "/v2/project/" + urllib.parse.quote(project, safe="") + "/version/" + version
+
+
 def build_body(stack, args, operation):
     kind = operation["body"] if operation else ""
     files = getattr(args, "file", [])
@@ -190,7 +281,12 @@ def build_body(stack, args, operation):
             raise ValueError("this operation requires --json for multipart metadata")
         if operation and operation["id"] == "addFilesToVersion" and not files:
             raise ValueError("attach at least one file with --file FIELD=FILE")
-        return multipart(stack, json_payload(value) if value is not None else b"{}", files)
+        metadata = json_payload(value) if value is not None else b"{}"
+        if operation and operation["id"] == "createVersion":
+            version = version_metadata(metadata, files)
+            args.version_metadata = version
+            metadata = json.dumps(version, ensure_ascii=False).encode("utf-8")
+        return multipart(stack, metadata, files)
     if data is not None:
         handle, size = open_upload(stack, data)
         return file_chunks(handle, size), size, requested_type or media_type(data)
@@ -206,18 +302,32 @@ def build_body(stack, args, operation):
 
 def run(args, token):
     operation = getattr(args, "operation", None)
-    method, path = route(args, operation)
+    standalone_verify = args.command == "verify-version"
+    if standalone_verify:
+        method, path = "GET", version_path(args.version, args.project)
+    else:
+        method, path = route(args, operation)
+    verify_upload = getattr(args, "verify", False)
+    local_paths = args.files if standalone_verify else [filename for _, filename in getattr(args, "file", [])]
+    if args.output is not None:
+        output = args.output.resolve()
+        for filename in local_paths:
+            source = Path(filename).resolve()
+            if source == output or (source.exists() and output.exists() and source.samefile(output)):
+                raise ValueError("the response output cannot overwrite an input file")
+    manifests = verify_files(local_paths) if standalone_verify or verify_upload else {}
     host = STAGING if args.staging else PRODUCTION
     headers = {"User-Agent": "modrinth-cli/1.0", "Accept": "*/*"}
     if token:
         headers["Authorization"] = token
     with ExitStack() as stack:
         body, size, content_type = build_body(stack, args, operation)
+        request_headers = headers.copy()
         if size is not None:
-            headers["Content-Length"] = str(size)
+            request_headers["Content-Length"] = str(size)
         if content_type:
-            headers["Content-Type"] = content_type
-        request = urllib.request.Request(host + path, data=body, headers=headers, method=method)
+            request_headers["Content-Type"] = content_type
+        request = urllib.request.Request(host + path, data=body, headers=request_headers, method=method)
         opener = urllib.request.build_opener(NoRedirect())
         try:
             response = stack.enter_context(opener.open(request, timeout=args.timeout))
@@ -234,8 +344,39 @@ def run(args, token):
             print(f"HTTP {response.status} {response.reason}", file=sys.stderr)
             print(response.headers, file=sys.stderr, end="")
         output = stack.enter_context(args.output.open("wb")) if args.output else sys.stdout.buffer
-        shutil.copyfileobj(response, output)
-        output.flush()
+        if not (standalone_verify or verify_upload):
+            shutil.copyfileobj(response, output)
+            output.flush()
+            return 0
+        data = response.read()
+        if verify_upload:
+            # Preserve the POST response even if the read-back fails: the upload
+            # already succeeded and rerunning it could create a second release.
+            output.write(data)
+            output.flush()
+        try:
+            version = json.loads(data)
+            if verify_upload:
+                if not isinstance(version, dict) or not isinstance(version.get("id"), str) or not version["id"]:
+                    raise ValueError("the upload response did not contain a version ID")
+                version_id = version["id"]
+                verify_request = urllib.request.Request(host + version_path(version_id), headers=headers, method="GET")
+                with opener.open(verify_request, timeout=args.timeout) as verified:
+                    version = json.load(verified)
+                if (not isinstance(version, dict) or version.get("id") != version_id
+                        or any(version.get(key) != args.version_metadata[key] for key in ("project_id", "version_number"))):
+                    raise ValueError(f"read-back metadata differs for version {version_id}")
+            verify_response(version, manifests)
+        except (OSError, ValueError) as error:
+            if verify_upload:
+                print("Upload succeeded but verification failed; do not retry create-version. "
+                      "Check the version ID in the upload response with verify-version.", file=sys.stderr)
+            print(f"modrinth: {error}", file=sys.stderr)
+            return 1
+        if standalone_verify:
+            output.write(data)
+            output.flush()
+        print(f"Verified {len(manifests)} file(s) on Modrinth", file=sys.stderr)
     return 0
 
 
