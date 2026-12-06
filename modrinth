@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Command-line client for the Modrinth API."""
+import argparse
+from contextlib import ExitStack
+from getpass import getpass
+import json
+import mimetypes
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from uuid import uuid4
+
+OPERATIONS = json.loads(Path(__file__).resolve().with_name("operations.json").read_text(encoding="utf-8"))
+PRODUCTION = "https://api.modrinth.com"
+STAGING = "https://staging-api.modrinth.com"
+PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Keep the PAT on the selected API host."""
+
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def pair(value):
+    name, separator, content = value.partition("=")
+    if not separator or not name:
+        raise argparse.ArgumentTypeError("expected NAME=VALUE")
+    return name, content
+
+
+def request_options(parser, mode=None):
+    parser.add_argument("-q", "--param", dest="query", action="append", type=pair, default=[],
+                        metavar="NAME=VALUE", help="append a query parameter")
+    parser.add_argument("-o", "--output", type=Path, help="write the response to a file")
+    parser.add_argument("-i", "--include", action="store_true", help="print status and headers to stderr")
+    if mode in (None, "json", "multipart", "binary"):
+        body = parser.add_mutually_exclusive_group()
+        if mode in (None, "json", "multipart"):
+            body.add_argument("--json", metavar="JSON|@FILE|@-", help="supply a JSON body or multipart metadata")
+        if mode in (None, "binary"):
+            body.add_argument("--data", metavar="FILE", help="send a binary file as the request body")
+    if mode in (None, "multipart"):
+        parser.add_argument("-F", "--file", action="append", type=pair, default=[],
+                            metavar="FIELD=FILE", help="attach a multipart file (repeatable)")
+        parser.add_argument("--multipart", action="store_true", help=argparse.SUPPRESS if mode else
+                            "send JSON as the multipart data part even without attached files")
+    if mode in (None, "binary"):
+        parser.add_argument("--content-type", help="override the binary request media type or set a raw request media type")
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(description="Modrinth API client. Reads the PAT from MODRINTH_TOKEN.")
+    parser.add_argument("--ask-token", action="store_true", help="prompt for the PAT without echoing it")
+    parser.add_argument("--anonymous", action="store_true", help="omit the PAT")
+    parser.add_argument("--staging", action="store_true", help="use staging and read MODRINTH_STAGING_TOKEN")
+    parser.add_argument("--timeout", type=float, default=60, help="socket timeout in seconds (default: 60)")
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    commands.add_parser("list", help="list named operations")
+    raw = commands.add_parser("request", help="send an HTTP request to any Modrinth API path")
+    raw.add_argument("method", type=str.upper, choices=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"])
+    raw.add_argument("path", help="path starting with /, including the version prefix (e.g. /v3/project/sodium)")
+    request_options(raw)
+    for name, operation in OPERATIONS.items():
+        description = operation["summary"]
+        if operation["scopes"]:
+            description += " | PAT scopes: " + ", ".join(operation["scopes"])
+        sub = commands.add_parser(name, aliases=[operation["id"]], help=operation["summary"], description=description)
+        sub.set_defaults(operation=operation)
+        for index, key in enumerate(PLACEHOLDER.findall(operation["path"])):
+            sub.add_argument(f"path_{index}", metavar=key.upper())
+        for key, spec in operation["query"].items():
+            options = {"dest": f"query_{key}", "required": spec["required"]}
+            if spec["type"] == "boolean":
+                options.update(type=str.lower, choices=["true", "false"])
+            elif spec["type"] == "integer":
+                options["type"] = int
+            sub.add_argument("--" + key.replace("_", "-"), **options)
+        request_options(sub, operation["body"])
+    return parser
+
+
+def route(args, operation):
+    if operation is None:
+        path = args.path
+        parts = urllib.parse.urlsplit(path)
+        if (not path.startswith("/") or path.startswith("//") or parts.netloc or parts.fragment
+                or re.search(r"[\s\\\x00-\x1f\x7f]", path)):
+            raise ValueError("use an encoded API path beginning with a single /")
+        separator = "&" if "?" in path and not path.endswith("?") else ""
+        if "?" not in path:
+            separator = "?"
+        return args.method, path + (separator + urllib.parse.urlencode(args.query) if args.query else "")
+
+    keys = PLACEHOLDER.findall(operation["path"])
+    values = [getattr(args, f"path_{index}") for index in range(len(keys))]
+    if any(value in ("", ".", "..") for value in values):
+        raise ValueError("path parameters must identify a resource")
+    segments = iter(urllib.parse.quote(value, safe="") for value in values)
+    path = PLACEHOLDER.sub(lambda _: next(segments), operation["path"])
+    query = [(key, getattr(args, f"query_{key}")) for key in operation["query"]]
+    query = [(key, value) for key, value in query if value is not None] + args.query
+    prefix = "" if operation.get("root") else "/v2"
+    return operation["method"], prefix + path + ("?" + urllib.parse.urlencode(query) if query else "")
+
+
+def json_payload(value):
+    if value.startswith("@"):
+        value = sys.stdin.read() if value == "@-" else Path(value[1:]).read_text(encoding="utf-8")
+    json.loads(value)
+    return value.encode("utf-8")
+
+
+def open_upload(stack, path):
+    handle = stack.enter_context(Path(path).open("rb"))
+    info = os.fstat(handle.fileno())
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError("uploads must be regular files")
+    return handle, info.st_size
+
+
+def file_chunks(handle, length):
+    while length:
+        chunk = handle.read(min(length, 256 * 1024))
+        if not chunk:
+            raise OSError("upload file was truncated during the request")
+        length -= len(chunk)
+        yield chunk
+
+
+def quoted_header(value):
+    if any(ord(char) < 32 or ord(char) == 127 for char in value):
+        raise ValueError("multipart field names and filenames cannot contain control characters")
+    return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def media_type(path):
+    return mimetypes.guess_type(path)[0] or "application/octet-stream"
+
+
+def multipart(stack, metadata, files):
+    boundary = uuid4().hex
+    start = f"--{boundary}\r\n"
+    metadata_header = (start + 'Content-Disposition: form-data; name="data"\r\n'
+                       'Content-Type: application/json\r\n\r\n').encode()
+    pieces = [(metadata_header, metadata, len(metadata))]
+    for field, path in files:
+        if field == "data":
+            raise ValueError("the multipart field 'data' is reserved for JSON metadata")
+        filename = quoted_header(Path(path).name)
+        disposition = f'Content-Disposition: form-data; name="{quoted_header(field)}"; filename="{filename}"'
+        header = (start + disposition + f"\r\nContent-Type: {media_type(path)}\r\n\r\n").encode()
+        handle, length = open_upload(stack, path)
+        pieces.append((header, handle, length))
+    end = f"--{boundary}--\r\n".encode()
+
+    def chunks():
+        for header, body, length in pieces:
+            yield header
+            if isinstance(body, bytes):
+                yield body
+            else:
+                yield from file_chunks(body, length)
+            yield b"\r\n"
+        yield end
+
+    length = sum(len(header) + size + 2 for header, _, size in pieces) + len(end)
+    return chunks(), length, f"multipart/form-data; boundary={boundary}"
+
+
+def build_body(stack, args, operation):
+    kind = operation["body"] if operation else ""
+    files = getattr(args, "file", [])
+    data = getattr(args, "data", None)
+    value = getattr(args, "json", None)
+    requested_type = getattr(args, "content_type", None)
+    use_multipart = files or getattr(args, "multipart", False) or kind == "multipart"
+    if use_multipart:
+        if data is not None or requested_type:
+            raise ValueError("multipart manages its own body and Content-Type")
+        if value is None and operation and operation["id"] != "addFilesToVersion":
+            raise ValueError("this operation requires --json for multipart metadata")
+        if operation and operation["id"] == "addFilesToVersion" and not files:
+            raise ValueError("attach at least one file with --file FIELD=FILE")
+        return multipart(stack, json_payload(value) if value is not None else b"{}", files)
+    if data is not None:
+        handle, size = open_upload(stack, data)
+        return file_chunks(handle, size), size, requested_type or media_type(data)
+    if value is not None:
+        body = json_payload(value)
+        return body, len(body), requested_type or "application/json"
+    if kind == "binary":
+        raise ValueError("this operation requires --data FILE")
+    if kind == "json":
+        raise ValueError("this operation requires --json")
+    return None, None, requested_type
+
+
+def run(args, token):
+    operation = getattr(args, "operation", None)
+    method, path = route(args, operation)
+    host = STAGING if args.staging else PRODUCTION
+    headers = {"User-Agent": "modrinth-cli/1.0", "Accept": "*/*"}
+    if token:
+        headers["Authorization"] = token
+    with ExitStack() as stack:
+        body, size, content_type = build_body(stack, args, operation)
+        if size is not None:
+            headers["Content-Length"] = str(size)
+        if content_type:
+            headers["Content-Type"] = content_type
+        request = urllib.request.Request(host + path, data=body, headers=headers, method=method)
+        opener = urllib.request.build_opener(NoRedirect())
+        try:
+            response = stack.enter_context(opener.open(request, timeout=args.timeout))
+        except urllib.error.HTTPError as error:
+            with error:
+                print(f"Modrinth HTTP {error.code} {error.reason}", file=sys.stderr)
+                if error.headers.get("Retry-After"):
+                    print(f"Retry-After: {error.headers['Retry-After']}", file=sys.stderr)
+                message = error.read(8192).decode("utf-8", errors="replace")
+                if message:
+                    print(message.rstrip(), file=sys.stderr)
+            return 1
+        if args.include:
+            print(f"HTTP {response.status} {response.reason}", file=sys.stderr)
+            print(response.headers, file=sys.stderr, end="")
+        output = stack.enter_context(args.output.open("wb")) if args.output else sys.stdout.buffer
+        shutil.copyfileobj(response, output)
+        output.flush()
+    return 0
+
+
+def main():
+    parser = build_parser()
+    args = parser.parse_args()
+    if args.command == "list":
+        for name, operation in OPERATIONS.items():
+            prefix = "" if operation.get("root") else "/v2"
+            print(f"{name:28} {operation['method']:6} {prefix}{operation['path']}")
+        return 0
+    if args.ask_token and args.anonymous:
+        parser.error("--ask-token and --anonymous are mutually exclusive")
+    if not 0 < args.timeout < float("inf"):
+        parser.error("--timeout must be a positive, finite number")
+    variable = "MODRINTH_STAGING_TOKEN" if args.staging else "MODRINTH_TOKEN"
+    try:
+        token = None
+        if not args.anonymous:
+            token = getpass("Modrinth PAT: ").strip() if args.ask_token else os.getenv(variable, "").strip()
+        operation = getattr(args, "operation", None)
+        if operation and operation["scopes"] and not token:
+            parser.error(f"this operation requires a PAT via {variable} or --ask-token")
+        return run(args, token)
+    except BrokenPipeError:
+        # Keep piping into tools like head quiet, including at interpreter shutdown.
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), sys.stdout.fileno())
+        return 1
+    except (OSError, ValueError, EOFError) as error:
+        print(f"modrinth: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

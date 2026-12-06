@@ -1,0 +1,973 @@
+{
+  "search-projects": {
+    "id": "searchProjects",
+    "method": "GET",
+    "path": "/search",
+    "summary": "Search projects",
+    "query": {
+      "query": {
+        "required": false,
+        "type": "string"
+      },
+      "facets": {
+        "required": false,
+        "type": "string"
+      },
+      "index": {
+        "required": false,
+        "type": "string"
+      },
+      "offset": {
+        "required": false,
+        "type": "integer"
+      },
+      "limit": {
+        "required": false,
+        "type": "integer"
+      }
+    },
+    "body": "",
+    "scopes": []
+  },
+  "get-project": {
+    "id": "getProject",
+    "method": "GET",
+    "path": "/project/{id|slug}",
+    "summary": "Get a project",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "modify-project": {
+    "id": "modifyProject",
+    "method": "PATCH",
+    "path": "/project/{id|slug}",
+    "summary": "Modify a project",
+    "query": {},
+    "body": "json",
+    "scopes": [
+      "PROJECT_WRITE"
+    ]
+  },
+  "delete-project": {
+    "id": "deleteProject",
+    "method": "DELETE",
+    "path": "/project/{id|slug}",
+    "summary": "Delete a project",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "PROJECT_DELETE"
+    ]
+  },
+  "get-projects": {
+    "id": "getProjects",
+    "method": "GET",
+    "path": "/projects",
+    "summary": "Get multiple projects",
+    "query": {
+      "ids": {
+        "required": true,
+        "type": "string"
+      }
+    },
+    "body": "",
+    "scopes": []
+  },
+  "patch-projects": {
+    "id": "patchProjects",
+    "method": "PATCH",
+    "path": "/projects",
+    "summary": "Bulk-edit multiple projects",
+    "query": {
+      "ids": {
+        "required": true,
+        "type": "string"
+      }
+    },
+    "body": "json",
+    "scopes": [
+      "PROJECT_WRITE"
+    ]
+  },
+  "random-projects": {
+    "id": "randomProjects",
+    "method": "GET",
+    "path": "/projects_random",
+    "summary": "Get a list of random projects",
+    "query": {
+      "count": {
+        "required": true,
+        "type": "integer"
+      }
+    },
+    "body": "",
+    "scopes": []
+  },
+  "create-project": {
+    "id": "createProject",
+    "method": "POST",
+    "path": "/project",
+    "summary": "Create a project",
+    "query": {},
+    "body": "multipart",
+    "scopes": [
+      "PROJECT_CREATE"
+    ]
+  },
+  "change-project-icon": {
+    "id": "changeProjectIcon",
+    "method": "PATCH",
+    "path": "/project/{id|slug}/icon",
+    "summary": "Change project's icon",
+    "query": {
+      "ext": {
+        "required": true,
+        "type": "string"
+      }
+    },
+    "body": "binary",
+    "scopes": [
+      "PROJECT_WRITE"
+    ]
+  },
+  "delete-project-icon": {
+    "id": "deleteProjectIcon",
+    "method": "DELETE",
+    "path": "/project/{id|slug}/icon",
+    "summary": "Delete project's icon",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "PROJECT_WRITE"
+    ]
+  },
+  "check-project-validity": {
+    "id": "checkProjectValidity",
+    "method": "GET",
+    "path": "/project/{id|slug}/check",
+    "summary": "Check project slug/ID validity",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "add-gallery-image": {
+    "id": "addGalleryImage",
+    "method": "POST",
+    "path": "/project/{id|slug}/gallery",
+    "summary": "Add a gallery image",
+    "query": {
+      "ext": {
+        "required": true,
+        "type": "string"
+      },
+      "featured": {
+        "required": true,
+        "type": "boolean"
+      },
+      "title": {
+        "required": false,
+        "type": "string"
+      },
+      "description": {
+        "required": false,
+        "type": "string"
+      },
+      "ordering": {
+        "required": false,
+        "type": "integer"
+      }
+    },
+    "body": "binary",
+    "scopes": [
+      "PROJECT_WRITE"
+    ]
+  },
+  "modify-gallery-image": {
+    "id": "modifyGalleryImage",
+    "method": "PATCH",
+    "path": "/project/{id|slug}/gallery",
+    "summary": "Modify a gallery image",
+    "query": {
+      "url": {
+        "required": true,
+        "type": "string"
+      },
+      "featured": {
+        "required": false,
+        "type": "boolean"
+      },
+      "title": {
+        "required": false,
+        "type": "string"
+      },
+      "description": {
+        "required": false,
+        "type": "string"
+      },
+      "ordering": {
+        "required": false,
+        "type": "integer"
+      }
+    },
+    "body": "",
+    "scopes": [
+      "PROJECT_WRITE"
+    ]
+  },
+  "delete-gallery-image": {
+    "id": "deleteGalleryImage",
+    "method": "DELETE",
+    "path": "/project/{id|slug}/gallery",
+    "summary": "Delete a gallery image",
+    "query": {
+      "url": {
+        "required": true,
+        "type": "string"
+      }
+    },
+    "body": "",
+    "scopes": [
+      "PROJECT_WRITE"
+    ]
+  },
+  "get-dependencies": {
+    "id": "getDependencies",
+    "method": "GET",
+    "path": "/project/{id|slug}/dependencies",
+    "summary": "Get all of a project's dependencies",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "follow-project": {
+    "id": "followProject",
+    "method": "POST",
+    "path": "/project/{id|slug}/follow",
+    "summary": "Follow a project",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "USER_WRITE"
+    ]
+  },
+  "unfollow-project": {
+    "id": "unfollowProject",
+    "method": "DELETE",
+    "path": "/project/{id|slug}/follow",
+    "summary": "Unfollow a project",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "USER_WRITE"
+    ]
+  },
+  "schedule-project": {
+    "id": "scheduleProject",
+    "method": "POST",
+    "path": "/project/{id|slug}/schedule",
+    "summary": "Schedule a project",
+    "query": {},
+    "body": "json",
+    "scopes": [
+      "PROJECT_WRITE"
+    ]
+  },
+  "get-project-versions": {
+    "id": "getProjectVersions",
+    "method": "GET",
+    "path": "/project/{id|slug}/version",
+    "summary": "List project's versions",
+    "query": {
+      "loaders": {
+        "required": false,
+        "type": "string"
+      },
+      "game_versions": {
+        "required": false,
+        "type": "string"
+      },
+      "featured": {
+        "required": false,
+        "type": "boolean"
+      },
+      "include_changelog": {
+        "required": false,
+        "type": "boolean"
+      }
+    },
+    "body": "",
+    "scopes": []
+  },
+  "get-version": {
+    "id": "getVersion",
+    "method": "GET",
+    "path": "/version/{id}",
+    "summary": "Get a version",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "modify-version": {
+    "id": "modifyVersion",
+    "method": "PATCH",
+    "path": "/version/{id}",
+    "summary": "Modify a version",
+    "query": {},
+    "body": "json",
+    "scopes": [
+      "VERSION_WRITE"
+    ]
+  },
+  "delete-version": {
+    "id": "deleteVersion",
+    "method": "DELETE",
+    "path": "/version/{id}",
+    "summary": "Delete a version",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "VERSION_DELETE"
+    ]
+  },
+  "get-version-from-id-or-number": {
+    "id": "getVersionFromIdOrNumber",
+    "method": "GET",
+    "path": "/project/{id|slug}/version/{id|number}",
+    "summary": "Get a version given a version number or ID",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "create-version": {
+    "id": "createVersion",
+    "method": "POST",
+    "path": "/version",
+    "summary": "Create a version",
+    "query": {},
+    "body": "multipart",
+    "scopes": [
+      "VERSION_CREATE"
+    ]
+  },
+  "schedule-version": {
+    "id": "scheduleVersion",
+    "method": "POST",
+    "path": "/version/{id}/schedule",
+    "summary": "Schedule a version",
+    "query": {},
+    "body": "json",
+    "scopes": [
+      "VERSION_WRITE"
+    ]
+  },
+  "get-versions": {
+    "id": "getVersions",
+    "method": "GET",
+    "path": "/versions",
+    "summary": "Get multiple versions",
+    "query": {
+      "ids": {
+        "required": true,
+        "type": "string"
+      }
+    },
+    "body": "",
+    "scopes": []
+  },
+  "add-files-to-version": {
+    "id": "addFilesToVersion",
+    "method": "POST",
+    "path": "/version/{id}/file",
+    "summary": "Add files to version",
+    "query": {},
+    "body": "multipart",
+    "scopes": [
+      "VERSION_WRITE"
+    ]
+  },
+  "version-from-hash": {
+    "id": "versionFromHash",
+    "method": "GET",
+    "path": "/version_file/{hash}",
+    "summary": "Get version from hash",
+    "query": {
+      "algorithm": {
+        "required": true,
+        "type": "string"
+      },
+      "multiple": {
+        "required": false,
+        "type": "boolean"
+      }
+    },
+    "body": "",
+    "scopes": []
+  },
+  "delete-file-from-hash": {
+    "id": "deleteFileFromHash",
+    "method": "DELETE",
+    "path": "/version_file/{hash}",
+    "summary": "Delete a file from its hash",
+    "query": {
+      "algorithm": {
+        "required": true,
+        "type": "string"
+      },
+      "version_id": {
+        "required": false,
+        "type": "string"
+      }
+    },
+    "body": "",
+    "scopes": [
+      "VERSION_WRITE"
+    ]
+  },
+  "get-latest-version-from-hash": {
+    "id": "getLatestVersionFromHash",
+    "method": "POST",
+    "path": "/version_file/{hash}/update",
+    "summary": "Latest version of a project from a hash, loader(s), and game version(s)",
+    "query": {
+      "algorithm": {
+        "required": true,
+        "type": "string"
+      }
+    },
+    "body": "json",
+    "scopes": []
+  },
+  "versions-from-hashes": {
+    "id": "versionsFromHashes",
+    "method": "POST",
+    "path": "/version_files",
+    "summary": "Get versions from hashes",
+    "query": {},
+    "body": "json",
+    "scopes": []
+  },
+  "get-latest-versions-from-hashes": {
+    "id": "getLatestVersionsFromHashes",
+    "method": "POST",
+    "path": "/version_files/update",
+    "summary": "Latest versions of multiple projects from hashes, loader(s), and game version(s)",
+    "query": {},
+    "body": "json",
+    "scopes": []
+  },
+  "get-user": {
+    "id": "getUser",
+    "method": "GET",
+    "path": "/user/{id|username}",
+    "summary": "Get a user",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "modify-user": {
+    "id": "modifyUser",
+    "method": "PATCH",
+    "path": "/user/{id|username}",
+    "summary": "Modify a user",
+    "query": {},
+    "body": "json",
+    "scopes": [
+      "USER_WRITE"
+    ]
+  },
+  "get-user-from-auth": {
+    "id": "getUserFromAuth",
+    "method": "GET",
+    "path": "/user",
+    "summary": "Get user from authorization header",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "USER_READ"
+    ]
+  },
+  "get-users": {
+    "id": "getUsers",
+    "method": "GET",
+    "path": "/users",
+    "summary": "Get multiple users",
+    "query": {
+      "ids": {
+        "required": true,
+        "type": "string"
+      }
+    },
+    "body": "",
+    "scopes": []
+  },
+  "change-user-icon": {
+    "id": "changeUserIcon",
+    "method": "PATCH",
+    "path": "/user/{id|username}/icon",
+    "summary": "Change user's avatar",
+    "query": {},
+    "body": "binary",
+    "scopes": [
+      "USER_WRITE"
+    ]
+  },
+  "delete-user-icon": {
+    "id": "deleteUserIcon",
+    "method": "DELETE",
+    "path": "/user/{id|username}/icon",
+    "summary": "Remove user's avatar",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "USER_WRITE"
+    ]
+  },
+  "get-user-projects": {
+    "id": "getUserProjects",
+    "method": "GET",
+    "path": "/user/{id|username}/projects",
+    "summary": "Get user's projects",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "get-followed-projects": {
+    "id": "getFollowedProjects",
+    "method": "GET",
+    "path": "/user/{id|username}/follows",
+    "summary": "Get user's followed projects",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "USER_READ"
+    ]
+  },
+  "get-payout-history": {
+    "id": "getPayoutHistory",
+    "method": "GET",
+    "path": "/user/{id|username}/payouts",
+    "summary": "Get user's payout history",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "PAYOUTS_READ"
+    ]
+  },
+  "withdraw-payout": {
+    "id": "withdrawPayout",
+    "method": "POST",
+    "path": "/user/{id|username}/payouts",
+    "summary": "Withdraw payout balance to PayPal or Venmo",
+    "query": {
+      "amount": {
+        "required": true,
+        "type": "integer"
+      }
+    },
+    "body": "",
+    "scopes": [
+      "PAYOUTS_WRITE"
+    ]
+  },
+  "get-user-notifications": {
+    "id": "getUserNotifications",
+    "method": "GET",
+    "path": "/user/{id|username}/notifications",
+    "summary": "Get user's notifications",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "NOTIFICATION_READ"
+    ]
+  },
+  "get-notification": {
+    "id": "getNotification",
+    "method": "GET",
+    "path": "/notification/{id}",
+    "summary": "Get notification from ID",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "NOTIFICATION_READ"
+    ]
+  },
+  "read-notification": {
+    "id": "readNotification",
+    "method": "PATCH",
+    "path": "/notification/{id}",
+    "summary": "Mark notification as read",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "NOTIFICATION_WRITE"
+    ]
+  },
+  "delete-notification": {
+    "id": "deleteNotification",
+    "method": "DELETE",
+    "path": "/notification/{id}",
+    "summary": "Delete notification",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "NOTIFICATION_WRITE"
+    ]
+  },
+  "get-notifications": {
+    "id": "getNotifications",
+    "method": "GET",
+    "path": "/notifications",
+    "summary": "Get multiple notifications",
+    "query": {
+      "ids": {
+        "required": true,
+        "type": "string"
+      }
+    },
+    "body": "",
+    "scopes": [
+      "NOTIFICATION_READ"
+    ]
+  },
+  "read-notifications": {
+    "id": "readNotifications",
+    "method": "PATCH",
+    "path": "/notifications",
+    "summary": "Mark multiple notifications as read",
+    "query": {
+      "ids": {
+        "required": true,
+        "type": "string"
+      }
+    },
+    "body": "",
+    "scopes": [
+      "NOTIFICATION_WRITE"
+    ]
+  },
+  "delete-notifications": {
+    "id": "deleteNotifications",
+    "method": "DELETE",
+    "path": "/notifications",
+    "summary": "Delete multiple notifications",
+    "query": {
+      "ids": {
+        "required": true,
+        "type": "string"
+      }
+    },
+    "body": "",
+    "scopes": [
+      "NOTIFICATION_WRITE"
+    ]
+  },
+  "submit-report": {
+    "id": "submitReport",
+    "method": "POST",
+    "path": "/report",
+    "summary": "Report a project, user, or version",
+    "query": {},
+    "body": "json",
+    "scopes": [
+      "REPORT_CREATE"
+    ]
+  },
+  "get-open-reports": {
+    "id": "getOpenReports",
+    "method": "GET",
+    "path": "/report",
+    "summary": "Get your open reports",
+    "query": {
+      "count": {
+        "required": false,
+        "type": "integer"
+      }
+    },
+    "body": "",
+    "scopes": [
+      "REPORT_READ"
+    ]
+  },
+  "get-report": {
+    "id": "getReport",
+    "method": "GET",
+    "path": "/report/{id}",
+    "summary": "Get report from ID",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "REPORT_READ"
+    ]
+  },
+  "modify-report": {
+    "id": "modifyReport",
+    "method": "PATCH",
+    "path": "/report/{id}",
+    "summary": "Modify a report",
+    "query": {},
+    "body": "json",
+    "scopes": [
+      "REPORT_WRITE"
+    ]
+  },
+  "get-reports": {
+    "id": "getReports",
+    "method": "GET",
+    "path": "/reports",
+    "summary": "Get multiple reports",
+    "query": {
+      "ids": {
+        "required": true,
+        "type": "string"
+      }
+    },
+    "body": "",
+    "scopes": [
+      "REPORT_READ"
+    ]
+  },
+  "get-thread": {
+    "id": "getThread",
+    "method": "GET",
+    "path": "/thread/{id}",
+    "summary": "Get a thread",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "THREAD_READ"
+    ]
+  },
+  "send-thread-message": {
+    "id": "sendThreadMessage",
+    "method": "POST",
+    "path": "/thread/{id}",
+    "summary": "Send a text message to a thread",
+    "query": {},
+    "body": "json",
+    "scopes": [
+      "THREAD_WRITE"
+    ]
+  },
+  "get-threads": {
+    "id": "getThreads",
+    "method": "GET",
+    "path": "/threads",
+    "summary": "Get multiple threads",
+    "query": {
+      "ids": {
+        "required": true,
+        "type": "string"
+      }
+    },
+    "body": "",
+    "scopes": [
+      "THREAD_READ"
+    ]
+  },
+  "delete-thread-message": {
+    "id": "deleteThreadMessage",
+    "method": "DELETE",
+    "path": "/message/{id}",
+    "summary": "Delete a thread message",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "THREAD_WRITE"
+    ]
+  },
+  "get-project-team-members": {
+    "id": "getProjectTeamMembers",
+    "method": "GET",
+    "path": "/project/{id|slug}/members",
+    "summary": "Get a project's team members",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "get-team-members": {
+    "id": "getTeamMembers",
+    "method": "GET",
+    "path": "/team/{id}/members",
+    "summary": "Get a team's members",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "PROJECT_READ"
+    ]
+  },
+  "add-team-member": {
+    "id": "addTeamMember",
+    "method": "POST",
+    "path": "/team/{id}/members",
+    "summary": "Add a user to a team",
+    "query": {},
+    "body": "json",
+    "scopes": [
+      "PROJECT_WRITE"
+    ]
+  },
+  "get-teams": {
+    "id": "getTeams",
+    "method": "GET",
+    "path": "/teams",
+    "summary": "Get the members of multiple teams",
+    "query": {
+      "ids": {
+        "required": true,
+        "type": "string"
+      }
+    },
+    "body": "",
+    "scopes": []
+  },
+  "join-team": {
+    "id": "joinTeam",
+    "method": "POST",
+    "path": "/team/{id}/join",
+    "summary": "Join a team",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "PROJECT_WRITE"
+    ]
+  },
+  "modify-team-member": {
+    "id": "modifyTeamMember",
+    "method": "PATCH",
+    "path": "/team/{id}/members/{id|username}",
+    "summary": "Modify a team member's information",
+    "query": {},
+    "body": "json",
+    "scopes": [
+      "PROJECT_WRITE"
+    ]
+  },
+  "delete-team-member": {
+    "id": "deleteTeamMember",
+    "method": "DELETE",
+    "path": "/team/{id}/members/{id|username}",
+    "summary": "Remove a member from a team",
+    "query": {},
+    "body": "",
+    "scopes": [
+      "PROJECT_WRITE"
+    ]
+  },
+  "transfer-team-ownership": {
+    "id": "transferTeamOwnership",
+    "method": "PATCH",
+    "path": "/team/{id}/owner",
+    "summary": "Transfer team's ownership to another user",
+    "query": {},
+    "body": "json",
+    "scopes": [
+      "PROJECT_WRITE"
+    ]
+  },
+  "category-list": {
+    "id": "categoryList",
+    "method": "GET",
+    "path": "/tag/category",
+    "summary": "Get a list of categories",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "loader-list": {
+    "id": "loaderList",
+    "method": "GET",
+    "path": "/tag/loader",
+    "summary": "Get a list of loaders",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "version-list": {
+    "id": "versionList",
+    "method": "GET",
+    "path": "/tag/game_version",
+    "summary": "Get a list of game versions",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "license-list": {
+    "id": "licenseList",
+    "method": "GET",
+    "path": "/tag/license",
+    "summary": "Get a list of licenses",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "license-text": {
+    "id": "licenseText",
+    "method": "GET",
+    "path": "/tag/license/{id}",
+    "summary": "Get the text and title of a license",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "donation-platform-list": {
+    "id": "donationPlatformList",
+    "method": "GET",
+    "path": "/tag/donation_platform",
+    "summary": "Get a list of donation platforms",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "report-type-list": {
+    "id": "reportTypeList",
+    "method": "GET",
+    "path": "/tag/report_type",
+    "summary": "Get a list of report types",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "project-type-list": {
+    "id": "projectTypeList",
+    "method": "GET",
+    "path": "/tag/project_type",
+    "summary": "Get a list of project types",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "side-type-list": {
+    "id": "sideTypeList",
+    "method": "GET",
+    "path": "/tag/side_type",
+    "summary": "Get a list of side types",
+    "query": {},
+    "body": "",
+    "scopes": []
+  },
+  "forge-updates": {
+    "id": "forgeUpdates",
+    "method": "GET",
+    "path": "/updates/{id|slug}/forge_updates.json",
+    "summary": "Forge Updates JSON file",
+    "query": {
+      "neoforge": {
+        "required": false,
+        "type": "string"
+      }
+    },
+    "body": "",
+    "scopes": [],
+    "root": true
+  },
+  "statistics": {
+    "id": "statistics",
+    "method": "GET",
+    "path": "/statistics",
+    "summary": "Various statistics about this Modrinth instance",
+    "query": {},
+    "body": "",
+    "scopes": []
+  }
+}
