@@ -1,10 +1,10 @@
 # Modrinth CLI
 
-A CLI a Modrinth hivatalos v2 OpenAPI-leírásának mind a 77 műveletét név szerinti parancsként kínálja. A `request` paranccsal közvetlenül elérhetők a v3 és más API-útvonalak is. A műveletek hozzáférését a PAT jogosultságai és a Modrinth-fiók szerepköre határozza meg.
+The CLI provides a named command for each of the 77 operations in Modrinth's official v2 OpenAPI specification. Use the `request` command to call v3 and other API endpoints directly. Access depends on your personal access token (PAT) scopes and your Modrinth account role.
 
-## Indítás
+## Getting started
 
-Python 3.8 vagy újabb szükséges. A `modrinth`, `modrinth.cmd` és `operations.json` fájl maradjon egy mappában.
+Requires Python 3.8 or later. Keep `modrinth`, `modrinth.cmd`, and `operations.json` in the same directory.
 
 **Linux**
 
@@ -14,7 +14,7 @@ Python 3.8 vagy újabb szükséges. A `modrinth`, `modrinth.cmd` és `operations
 ./modrinth --ask-token get-user-from-auth
 ```
 
-Ha a futtatási jogosultság elveszett másoláskor, használd a `python3 modrinth list` parancsot.
+If the script loses its executable permission during copying, run `python3 modrinth list`.
 
 **Windows PowerShell**
 
@@ -24,34 +24,34 @@ Ha a futtatási jogosultság elveszett másoláskor, használd a `python3 modrin
 .\modrinth.cmd --ask-token get-user-from-auth
 ```
 
-A `.cmd` indító a Windows Python Launchert (`py`) használja. Ha a telepítésedben a `python` parancs érhető el, futtasd így: `python .\modrinth list`. Az összetett JSON-t Windows alatt add át fájlból (`--json '@version.json'`), így a shell nem módosítja az idézőjeleket.
+The `.cmd` launcher uses the Windows Python Launcher (`py`). If your Python installation provides the `python` command, you can run `python .\modrinth list`. On Windows, pass complex JSON from a file, as in `--json '@version.json'`, to preserve quotation marks.
 
-## Hitelesítés
+## Authentication
 
-Készíts PAT-ot a Modrinth beállításaiban a művelethez szükséges jogosultságokkal. A `--ask-token` rejtett bevitelt kér. Szkriptekben állítsd be a `MODRINTH_TOKEN` környezeti változót. A `--staging` a staging kiszolgálót és a `MODRINTH_STAGING_TOKEN` változót választja. A nyilvános műveletekhez használható a `--anonymous` kapcsoló. Ezek a kapcsolók a művelet neve elé kerülnek.
+Create a PAT in your Modrinth settings with the scopes required by the operation. Use `--ask-token` to enter the token without displaying it, or set the `MODRINTH_TOKEN` environment variable in scripts. Use `--staging` to target the staging server and read `MODRINTH_STAGING_TOKEN`. Use `--anonymous` to call public endpoints without a token. Place these flags before the command name.
 
-A `list` megmutatja a végpontokat. Az egyes parancsok `--help` súgója felsorolja a paramétereket és a hivatalos leírásban szereplő PAT-jogosultságokat. Az OpenAPI műveletazonosítói is működnek parancsnévként, például `getUserFromAuth`.
+Run `list` to see the endpoints. Each command's `--help` shows its parameters and the PAT scopes listed in the OpenAPI specification. You can also use OpenAPI operation IDs as command names, such as `getUserFromAuth`.
 
-## Példák Linuxon
+## Linux examples
 
-Windows alatt ugyanezek a műveletnevek és kapcsolók használhatók a `.\modrinth.cmd` indítóval.
+On Windows, use the same commands and flags with the `.\modrinth.cmd` launcher.
 
 ```bash
 ./modrinth get-project sodium
 ./modrinth get-project-versions sodium --loaders '["fabric"]' --game-versions '["1.21.1"]'
-./modrinth --ask-token modify-project sajat-projekt --json @project-update.json
+./modrinth --ask-token modify-project my-project --json @project-update.json
 ./modrinth --ask-token create-version --json @version.json --file mod=build/mod.jar
-./modrinth --ask-token add-files-to-version VERZIO_ID --file extra=build/extra.jar
-./modrinth --ask-token change-project-icon sajat-projekt --ext png --data icon.png
+./modrinth --ask-token add-files-to-version VERSION_ID --file extra=build/extra.jar
+./modrinth --ask-token change-project-icon my-project --ext png --data icon.png
 ./modrinth request GET /v3/project/sodium --output sodium.json
 ```
 
-A `create-version` példában a `version.json` fájl `file_parts` tömbjében szerepeljen a `mod` név, a többi kötelező verziómező mellett. A `create-project` műveletnél az ikon `--file icon=icon.png` alakban adható meg.
+In the `create-version` example, include `mod` in the `file_parts` array in `version.json`, along with the other required version fields. With `create-project`, attach an icon using `--file icon=icon.png`.
 
-- A `--json` közvetlen JSON-t, `@fájlt` vagy a standard bemenetről olvasó `@-` értéket fogad.
-- A `--file MEZŐ=FÁJL` ismételhető. A multipart kérésben a CLI `data` néven küldi a JSON-metaadatokat.
-- A `--data FÁJL` nyers fájlt küld. A MIME-típus a kiterjesztésből származik és a `--content-type` kapcsolóval felülírható.
-- A `request` útvonalában add meg az API-verziót is. Query paraméterhez használd a többször megadható `-q NÉV=ÉRTÉK` kapcsolót. A `--multipart` csatolmány nélkül is multipart kérést küld.
-- A válasz törzse a standard kimenetre kerül. A `--output` fájlba írja, a `--include` pedig a státuszt és a fejléceket a standard hibakimeneten jeleníti meg. HTTP-hibánál a CLI hibaüzenetet ad és nem nulla kóddal lép ki.
+- `--json` accepts inline JSON, `@FILE`, or `@-` to read from standard input.
+- Repeat `--file FIELD=FILE` to attach multiple files. For multipart requests, the CLI sends the JSON metadata as the `data` part.
+- `--data FILE` sends the file as the raw request body. The CLI infers the MIME type from the extension. Override it with `--content-type`.
+- Include the API version in the `request` path where the endpoint uses one. Use `-q NAME=VALUE` for query parameters and repeat it for multiple parameters. Use `--multipart` to send a multipart request without attachments.
+- The response body goes to standard output. Use `--output` to write the body to a file and `--include` to print the status and headers to standard error. On HTTP errors, the CLI prints an error and exits with a nonzero status.
 
-[Modrinth API dokumentáció](https://docs.modrinth.com/api/) · [OpenAPI-leírás](https://docs.modrinth.com/openapi.yaml)
+[Modrinth API documentation](https://docs.modrinth.com/api/) · [OpenAPI specification](https://docs.modrinth.com/openapi.yaml)
