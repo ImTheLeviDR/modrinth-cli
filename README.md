@@ -55,3 +55,7 @@ In the `create-version` example, include `mod` in the `file_parts` array in `ver
 - The response body goes to standard output. Use `--output` to write the body to a file and `--include` to print the status and headers to standard error. On HTTP errors, the CLI prints an error and exits with a nonzero status.
 
 [Modrinth API documentation](https://docs.modrinth.com/api/) · [OpenAPI specification](https://docs.modrinth.com/openapi.yaml)
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
